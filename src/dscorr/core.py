@@ -67,6 +67,12 @@ class DeltaSigmaConfig:
     use_random_sub: bool = False
 
 
+def _boost(nn_lens, nn_rand):
+    # normalise each by its total weight (.tot) so the boost doesn't depend on the
+    # number of randoms or on the overall lens/random weights
+    return (nn_lens.weight / nn_lens.tot) / (nn_rand.weight / nn_rand.tot)
+
+
 class DeltaSigma:
     def __init__(
         self,
@@ -238,7 +244,7 @@ class DeltaSigma:
             nn_rand_source = treecorr.NNCorrelation(**self.treecorr_config)
             nn_rand_source.process(rand_cat, source_cat)
 
-            self.results["boost"] = nn_lens_source.weight / nn_rand_source.weight
+            self.results["boost"] = _boost(nn_lens_source, nn_rand_source)
             self.results["nn_lens_source"] = nn_lens_source
             self.results["nn_rand_source"] = nn_rand_source
 
@@ -255,13 +261,13 @@ class DeltaSigma:
         if self.config.use_boost and self.config.use_random_sub:
             corrs = (kg, nn_lens_source, nn_rand_source, kg_rand)
             dsigma_treecorr_func = (
-                lambda corrs: corrs[0].xi * corrs[1].weight / corrs[2].weight
+                lambda corrs: corrs[0].xi * _boost(corrs[1], corrs[2])
                 - corrs[3].xi
             )
         elif self.config.use_boost and not self.config.use_random_sub:
             corrs = (kg, nn_lens_source, nn_rand_source)
             dsigma_treecorr_func = (
-                lambda corrs: corrs[0].xi * corrs[1].weight / corrs[2].weight
+                lambda corrs: corrs[0].xi * _boost(corrs[1], corrs[2])
             )
         elif not self.config.use_boost and self.config.use_random_sub:
             corrs = (kg, kg_rand)
